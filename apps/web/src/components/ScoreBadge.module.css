@@ -1,0 +1,38 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.large {
+  padding: 0.65rem 1.1rem;
+  font-size: 1.25rem;
+}
+
+.good {
+  background-color: var(--color-good-bg);
+  color: var(--color-good-text);
+  border-color: var(--color-good-border);
+}
+
+.warn {
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
+  border-color: var(--color-warn-border);
+}
+
+.poor {
+  background-color: var(--color-critical-bg);
+  color: var(--color-critical-text);
+  border-color: var(--color-critical-border);
+}
+
+.label {
+  font-size: 0.8em;
+  font-weight: 600;
+}

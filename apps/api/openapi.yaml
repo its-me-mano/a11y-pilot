@@ -1,0 +1,413 @@
+openapi: 3.0.3
+info:
+  title: A11y Pilot API
+  version: 1.0.0
+  description: >
+    AI accessibility copilot REST API for auditing URLs, HTML snippets, and React (JSX)
+    components against WCAG 2.x rules using axe-core and proposing code fixes.
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+paths:
+  /api/health:
+    get:
+      summary: Service health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy and connected to MongoDB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service is degraded (database disconnected)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/audits:
+    post:
+      summary: Run a new accessibility audit and persist results
+      operationId: createAudit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAuditRequest'
+      responses:
+        '201':
+          description: Audit completed and saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditRecord'
+        '400':
+          description: Validation error, invalid JSX, or SSRF-blocked URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Payload or fetched HTML exceeded size limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    get:
+      summary: List saved audits (paginated, filterable by sourceType or url)
+      operationId: listAudits
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: sourceType
+          in: query
+          schema:
+            $ref: '#/components/schemas/SourceType'
+        - name: url
+          in: query
+          schema:
+            type: string
+            format: uri
+      responses:
+        '200':
+          description: Paginated list of saved audits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditsResponse'
+
+  /api/audits/urls:
+    get:
+      summary: List distinct audited URLs available for score trend charts
+      operationId: listTrackedUrls
+      responses:
+        '200':
+          description: Distinct audited URLs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [urls]
+                properties:
+                  urls:
+                    type: array
+                    items:
+                      type: string
+                      format: uri
+
+  /api/audits/trends:
+    get:
+      summary: Retrieve chronological score trend points for a given URL
+      operationId: getUrlScoreTrend
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+      responses:
+        '200':
+          description: Chronological score trend points
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreTrendResponse'
+        '400':
+          description: Missing url query parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/audits/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: MongoDB ObjectId
+    get:
+      summary: Get full audit details by ID
+      operationId: getAuditById
+      responses:
+        '200':
+          description: Audit details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditRecord'
+        '400':
+          description: Invalid ID format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Audit not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      summary: Delete a saved audit by ID
+      operationId: deleteAuditById
+      responses:
+        '204':
+          description: Audit deleted successfully
+        '400':
+          description: Invalid ID format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Audit not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+components:
+  schemas:
+    SourceType:
+      type: string
+      enum: [url, html, jsx]
+    ImpactLevel:
+      type: string
+      enum: [critical, serious, moderate, minor]
+    AiProviderName:
+      type: string
+      enum: [rule-based, openai, gemini]
+    CreateAuditRequest:
+      type: object
+      required: [sourceType, input]
+      properties:
+        sourceType:
+          $ref: '#/components/schemas/SourceType'
+        input:
+          type: string
+          minLength: 1
+          maxLength: 200000
+        label:
+          type: string
+          maxLength: 120
+    AuditSummary:
+      type: object
+      required: [critical, serious, moderate, minor, total]
+      properties:
+        critical:
+          type: integer
+          minimum: 0
+        serious:
+          type: integer
+          minimum: 0
+        moderate:
+          type: integer
+          minimum: 0
+        minor:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+    AuditIssue:
+      type: object
+      required:
+        - ruleId
+        - impact
+        - wcagCriteria
+        - help
+        - helpUrl
+        - selector
+        - htmlSnippet
+        - explanation
+        - suggestedFix
+      properties:
+        ruleId:
+          type: string
+        impact:
+          $ref: '#/components/schemas/ImpactLevel'
+        wcagCriteria:
+          type: array
+          items:
+            type: string
+        help:
+          type: string
+        helpUrl:
+          type: string
+          format: uri
+        selector:
+          type: string
+        htmlSnippet:
+          type: string
+        explanation:
+          type: string
+        suggestedFix:
+          type: string
+    AuditRecord:
+      type: object
+      required:
+        - id
+        - sourceType
+        - sourceUrl
+        - label
+        - originalCode
+        - renderedHtml
+        - fixedCode
+        - score
+        - summary
+        - issues
+        - aiProvider
+        - aiFallbackUsed
+        - createdAt
+      properties:
+        id:
+          type: string
+        sourceType:
+          $ref: '#/components/schemas/SourceType'
+        sourceUrl:
+          type: string
+          nullable: true
+        label:
+          type: string
+        originalCode:
+          type: string
+        renderedHtml:
+          type: string
+        fixedCode:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        summary:
+          $ref: '#/components/schemas/AuditSummary'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditIssue'
+        aiProvider:
+          $ref: '#/components/schemas/AiProviderName'
+        aiFallbackUsed:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    AuditListItem:
+      type: object
+      required: [id, sourceType, sourceUrl, label, score, summary, aiProvider, createdAt]
+      properties:
+        id:
+          type: string
+        sourceType:
+          $ref: '#/components/schemas/SourceType'
+        sourceUrl:
+          type: string
+          nullable: true
+        label:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        summary:
+          $ref: '#/components/schemas/AuditSummary'
+        aiProvider:
+          $ref: '#/components/schemas/AiProviderName'
+        createdAt:
+          type: string
+          format: date-time
+    PaginatedAuditsResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditListItem'
+        pagination:
+          type: object
+          required: [page, limit, total, totalPages]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+    ScoreTrendResponse:
+      type: object
+      required: [url, points]
+      properties:
+        url:
+          type: string
+        points:
+          type: array
+          items:
+            type: object
+            required: [id, score, totalIssues, createdAt]
+            properties:
+              id:
+                type: string
+              score:
+                type: integer
+              totalIssues:
+                type: integer
+              createdAt:
+                type: string
+                format: date-time
+    HealthResponse:
+      type: object
+      required: [status, database, aiProvider, uptimeSeconds, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        database:
+          type: string
+          enum: [connected, disconnected]
+        aiProvider:
+          $ref: '#/components/schemas/AiProviderName'
+        uptimeSeconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              nullable: true

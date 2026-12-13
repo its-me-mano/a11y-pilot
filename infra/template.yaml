@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: A11y Pilot API — Serverless Express deployment on AWS API Gateway + Lambda
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+    Description: Deployment stage name
+  CorsOrigin:
+    Type: String
+    Default: https://a11y-pilot.example.com
+    Description: Allowed web frontend origin(s) for CORS
+  MongoUriParameterName:
+    Type: String
+    Default: /a11y-pilot/prod/mongodb-uri
+    Description: AWS SSM Parameter Store name storing the MongoDB connection URI
+  OpenAiKeyParameterName:
+    Type: String
+    Default: /a11y-pilot/prod/openai-api-key
+    Description: Optional SSM parameter storing OpenAI API key (empty string uses RuleBasedProvider)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 25
+    MemorySize: 1024
+    Architectures:
+      - arm64
+
+Resources:
+  A11yPilotHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+
+  A11yPilotApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub a11y-pilot-api-${StageName}
+      CodeUri: ../apps/api
+      Handler: dist/lambda.handler
+      Environment:
+        Variables:
+          NODE_ENV: production
+          CORS_ORIGIN: !Ref CorsOrigin
+          MONGODB_URI: !Sub '{{resolve:ssm-secure:${MongoUriParameterName}}}'
+          OPENAI_API_KEY: !Sub '{{resolve:ssm-secure:${OpenAiKeyParameterName}}}'
+          RATE_LIMIT_WINDOW_MS: '60000'
+          RATE_LIMIT_MAX: '30'
+          FETCH_TIMEOUT_MS: '8000'
+          MAX_FETCH_BYTES: '1048576'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource:
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${MongoUriParameterName}
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${OpenAiKeyParameterName}
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref A11yPilotHttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+Outputs:
+  ApiEndpointUrl:
+    Description: Deployed HTTP API base URL
+    Value: !Sub https://${A11yPilotHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+  LambdaFunctionArn:
+    Description: ARN of the A11y Pilot API Lambda function
+    Value: !GetAtt A11yPilotApiFunction.Arn

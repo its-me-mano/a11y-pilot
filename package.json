@@ -1,0 +1,36 @@
+{
+  "name": "a11y-pilot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI accessibility copilot for frontend developers",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace=@a11y-pilot/shared && concurrently -n api,web -c blue,green \"npm run dev --workspace=@a11y-pilot/api\" \"npm run dev --workspace=@a11y-pilot/web\"",
+    "build": "npm run build --workspace=@a11y-pilot/shared && npm run build --workspace=@a11y-pilot/api && npm run build --workspace=@a11y-pilot/web",
+    "typecheck": "npm run build --workspace=@a11y-pilot/shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build --workspace=@a11y-pilot/shared && npm test --workspaces --if-present",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "concurrently": "^9.1.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,52 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.backLink {
+  font-weight: 600;
+}
+
+.deleteButton {
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-critical-border);
+  background-color: var(--color-critical-bg);
+  color: var(--color-critical-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deleteButton:hover:not(:disabled) {
+  background-color: #fee2e2;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.65rem;
+}
+
+.stateBox {
+  padding: 1.5rem;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.errorBox {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-critical-bg);
+  border: 1px solid var(--color-critical-border);
+  color: var(--color-critical-text);
+  font-weight: 600;
+}
